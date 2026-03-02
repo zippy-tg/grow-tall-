@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+    <meta charset='UTF-8'>
+    <meta name='viewport' content='width=device-width, initial-scale=1.0'>
+    <title>Grow Tall | Pro Scoreboard v32</title>
+    <link href='https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;700;900&family=Space+Mono:wght@400;700&display=swap' rel='stylesheet'>
+    <style>
+        :root {
+            --bg: #000000;
+            --surface: #0a0a0a;
+            --accent: #00ffff; 
+            --text: #ffffff;
+            --text-muted: #666;
+        }
+
+        * { box-sizing: border-box; -webkit-font-smoothing: antialiased; }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #000;
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .layout {
+            display: flex;
+            width: 100%;
+            max-width: 1600px;
+            padding: 40px;
+            gap: 60px;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        .preview-side {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        canvas {
+            width: 540px;
+            height: 960px;
+            background: #000;
+            border-radius: 30px;
+            border: 1px solid #1a1a1a;
+        }
+
+        .controls {
+            width: 380px;
+            background: var(--surface);
+            padding: 30px;
+            border-radius: 24px;
+            border: 1px solid #222;
+            max-height: 95vh;
+            overflow-y: auto;
+        }
+
+        h2 { margin-top: 0; margin-bottom: 24px; font-size: 1.4rem; color: var(--accent); }
+
+        .input-group { margin-bottom: 12px; }
+        label { display: block; font-size: 0.65rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px; font-weight: 800; }
+        input, select { width: 100%; background: #111; border: 1px solid #333; color: #fff; padding: 10px; border-radius: 8px; font-size: 0.85rem; }
+
+        .download-btn {
+            background: #fff;
+            color: #000;
+            border: none;
+            padding: 16px;
+            border-radius: 12px;
+            width: 100%;
+            font-weight: 900;
+            text-transform: uppercase;
+            margin-top: 20px;
+            cursor: pointer;
+        }
+
+        @media (max-width: 1000px) { .layout { flex-direction: column; align-items: center; } }
+    </style>
+</head>
+<body>
+
+    <div class='layout'>
+        <div class='preview-side'>
+            <canvas id='scoreboard' width='2160' height='3840'></canvas>
+        </div>
+
+        <div class='controls'>
+            <h2>Editor Pro v32</h2>
+            <div class='input-group'><label>User Photo</label><input type='file' id='imageInput' accept='image/*'></div>
+            <div class='input-group'><label>Status Badge</label><input type='text' id='plateStatus' value='PLATES: OPEN'></div>
+            
+            <div style='border: 1px solid #333; padding: 15px; border-radius: 12px; margin-bottom: 15px;'>
+                <div class='input-group'>
+                    <label>Height Unit</label>
+                    <select id='heightUnit'>
+                        <option value='cm' selected>Metric (CM)</option>
+                        <option value='ft'>US (FT / IN)</option>
+                    </select>
+                </div>
+                <div class='input-group'>
+                    <label id='heightLabel'>Height Value</label>
+                    <input type='text' id='val1' value='188.5'>
+                </div>
+            </div>
+
+            <div class='input-group'><label>Potential (%)</label><input type='text' id='val2' value='94'></div>
+            <div class='input-group'><label>Posture (/10)</label><input type='text' id='val3' value='8.5'></div>
+            <div class='input-group'><label>Bone Mass (/10)</label><input type='text' id='val4' value='9.2'></div>
+            <div class='input-group'><label>IGF-1 Level (/10)</label><input type='text' id='val5' value='8.8'></div>
+            <div class='input-group'><label>Overall Rating (/10)</label><input type='text' id='val6' value='9.4'></div>
+            <button class='download-btn' onclick='downloadImage()'>Download 4K PNG</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('scoreboard');
+        const ctx = canvas.getContext('2d');
+        let userImage = null;
+        let appleLogoImg = new Image();
+        appleLogoImg.src = 'assets/Apple/Apple_Logo_1.png';
+        let brandLogoImg = new Image();
+        brandLogoImg.src = 'assets/brand_logo.png';
+
+        appleLogoImg.onload = draw;
+        brandLogoImg.onload = draw;
+
+        document.getElementById('imageInput').onchange = function(e) {
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const img = new Image();
+                img.onload = function() { userImage = img; draw(); }
+                img.src = event.target.result;
+            }
+            reader.readAsDataURL(e.target.files[0]);
+        };
+
+        function roundRect(ctx, x, y, width, height, radius, fill, stroke) {
+            if (typeof radius === 'number') radius = {tl: radius, tr: radius, br: radius, bl: radius};
+            ctx.beginPath();
+            ctx.moveTo(x + radius.tl, y);
+            ctx.lineTo(x + width - radius.tr, y);
+            ctx.quadraticCurveTo(x + width, y, x + width, y + radius.tr);
+            ctx.lineTo(x + width, y + height - radius.br);
+            ctx.quadraticCurveTo(x + width, y + height, x + width - radius.br, y + height);
+            ctx.lineTo(x + radius.bl, y + height);
+            ctx.quadraticCurveTo(x, y + height, x, y + height - radius.bl);
+            ctx.lineTo(x, y + radius.tl);
+            ctx.quadraticCurveTo(x, y, x + radius.tl, y);
+            ctx.closePath();
+            if (fill) ctx.fill();
+            if (stroke) ctx.stroke();
+        }
+
+        function parseFeetInches(str) {
+            const match = str.match(/(\d+)'\s*(\d*)|\s*(\d+)\s*ft\s*(\d*)/i);
+            if (!match) return parseFloat(str.replace(',', '.').replace(/[^0-9.]/g, ''));
+            const feet = parseInt(match[1] || match[3]);
+            const inches = parseInt(match[2] || match[4] || 0);
+            return feet + (inches / 12);
+        }
+
+        // --- NEW AUTO-CONVERT LOGIC ---
+        const unitSelector = document.getElementById('heightUnit');
+        const heightInput = document.getElementById('val1');
+        let currentUnit = 'cm';
+
+        unitSelector.addEventListener('change', function() {
+            const newUnit = this.value;
+            let val = heightInput.value.replace(',', '.');
+            
+            if (currentUnit === 'cm' && newUnit === 'ft') {
+                // Convert CM to FT/IN
+                let cm = parseFloat(val);
+                if (!isNaN(cm)) {
+                    let totalInches = cm / 2.54;
+                    let feet = Math.floor(totalInches / 12);
+                    let inches = Math.round(totalInches % 12);
+                    heightInput.value = `${feet}'${inches}`;
+                }
+            } else if (currentUnit === 'ft' && newUnit === 'cm') {
+                // Convert FT/IN to CM
+                let feetInches = parseFeetInches(val);
+                if (!isNaN(feetInches)) {
+                    let cm = feetInches * 12 * 2.54;
+                    heightInput.value = cm.toFixed(1);
+                }
+            }
+            currentUnit = newUnit;
+            draw();
+        });
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+
+            const unit = document.getElementById('heightUnit').value;
+            document.getElementById('heightLabel').innerText = unit === 'cm' ? 'Height (CM)' : 'Height (e.g. 6\'2\")';
+
+            // Header Frame
+            const logoW = 780; 
+            const logoH = 180;
+            const logoX = (canvas.width - logoW)/2;
+            const logoY = 240;
+
+            ctx.save();
+            ctx.shadowBlur = 60;
+            ctx.shadowColor = 'rgba(0, 255, 255, 0.8)';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 12;
+            roundRect(ctx, logoX, logoY, logoW, logoH, 40, false, true);
+            ctx.restore();
+
+            if (brandLogoImg.complete) {
+                const bSize = 130;
+                ctx.drawImage(brandLogoImg, logoX + 40, logoY + (logoH - bSize)/2, bSize, bSize);
+            }
+
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'left';
+            ctx.font = '900 120px sans-serif';
+            ctx.fillText('Grow Tall', logoX + 200, logoY + 132);
+
+            // User Circle
+            const cx = canvas.width / 2;
+            const cy = 1040;
+            const r = 520;
+
+            ctx.save();
+            ctx.shadowBlur = 120;
+            ctx.shadowColor = 'rgba(0, 255, 255, 0.4)';
+            ctx.strokeStyle = '#00ffff';
+            ctx.lineWidth = 24;
+            ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+
+            ctx.save();
+            ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip();
+            if (userImage) {
+                const scale = Math.max(r * 2 / userImage.width, r * 2 / userImage.height);
+                ctx.drawImage(userImage, cx - (userImage.width*scale)/2, cy - (userImage.height*scale)/2, userImage.width*scale, userImage.height*scale);
+            } else {
+                ctx.fillStyle = '#111'; ctx.fill();
+            }
+            ctx.restore();
+
+            // Status Badge
+            ctx.fillStyle = '#888';
+            ctx.textAlign = 'center';
+            ctx.font = '900 56px sans-serif';
+            ctx.fillText('SKELETAL ANALYSIS', cx, 1660);
+
+            const badgeText = document.getElementById('plateStatus').value.toUpperCase();
+            ctx.fillStyle = '#1a1a1a';
+            roundRect(ctx, cx - 340, 1720, 680, 140, 30, true, false);
+            ctx.fillStyle = '#fff';
+            ctx.font = '900 72px sans-serif';
+            ctx.fillText(badgeText, cx, 1815);
+
+            // Grid
+            const gridY = 2000;
+            const cardW = 920;
+            const cardH = 480;
+            const gap = 80;
+            const startX = (canvas.width - (cardW * 2 + gap)) / 2;
+
+            const stats = [
+                { label: unit === 'cm' ? 'HEIGHT (CM)' : 'HEIGHT (FT/IN)', val: document.getElementById('val1').value, type: 'height' },
+                { label: 'POTENTIAL', val: document.getElementById('val2').value + '%', type: 'pct' },
+                { label: 'POSTURE', val: document.getElementById('val3').value + '/10', type: 'score' },
+                { label: 'BONE MASS', val: document.getElementById('val4').value, type: 'score' },
+                { label: 'IGF-1 LEVEL', val: document.getElementById('val5').value, type: 'score' },
+                { label: 'OVERALL RATING', val: document.getElementById('val6').value, type: 'score' }
+            ];
+
+            stats.forEach((s, i) => {
+                const row = Math.floor(i / 2);
+                const col = i % 2;
+                const x = startX + (col * cardW) + (col * gap);
+                const y = gridY + (row * cardH) + (row * gap);
+
+                ctx.fillStyle = '#000000';
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+                ctx.lineWidth = 4;
+                roundRect(ctx, x, y, cardW, cardH, 60, true, true);
+
+                ctx.textAlign = 'left';
+                ctx.fillStyle = '#666';
+                ctx.font = '900 52px sans-serif';
+                ctx.fillText(s.label, x + 80, y + 140);
+
+                ctx.fillStyle = '#fff';
+                ctx.font = '900 180px sans-serif';
+                ctx.fillText(String(s.val).toUpperCase(), x + 80, y + 310);
+
+                ctx.fillStyle = '#111';
+                const barHeight = 24;
+                roundRect(ctx, x + 80, y + 360, cardW - 160, barHeight, 12, true, false);
+                
+                let num = 0;
+                let pct = 0.5;
+                let strVal = String(s.val).replace(',', '.');
+
+                if (s.type === 'height') {
+                    num = unit === 'cm' ? parseFloat(strVal.replace(/[^0-9.]/g, '')) : parseFeetInches(strVal);
+                    if (!isNaN(num)) pct = unit === 'cm' ? (num - 160) / 35 : (num - 5.25) / 1.16;
+                } else {
+                    num = parseFloat(strVal.replace(/[^0-9.]/g, ''));
+                    if (!isNaN(num)) pct = s.type === 'pct' ? num / 100 : num / 10;
+                }
+
+                pct = Math.min(Math.max(pct, 0), 1);
+                if (pct >= 0.7) ctx.fillStyle = '#00ffff';
+                else if (pct >= 0.4) ctx.fillStyle = '#ffcc00';
+                else ctx.fillStyle = '#ff3b30';
+                roundRect(ctx, x + 80, y + 360, (cardW - 160) * pct, barHeight, 12, true, false);
+            });
+
+            // Footer
+            const footerY = 3620;
+            const pillW = 620;
+            const pillH = 180;
+            const footerX = (canvas.width - 1100) / 2;
+
+            ctx.fillStyle = '#ffffff';
+            roundRect(ctx, footerX, footerY, pillW, pillH, 45, true, false);
+            if (appleLogoImg.complete) {
+                const targetH = 100;
+                const asp = appleLogoImg.width / appleLogoImg.height;
+                const targetW = targetH * asp;
+                ctx.drawImage(appleLogoImg, footerX + 40, footerY + (pillH - targetH)/2, targetW, targetH);
+                ctx.fillStyle = '#000000';
+                ctx.textAlign = 'left';
+                ctx.font = '900 40px sans-serif';
+                ctx.fillText('Download on the', footerX + 180, footerY + 75);
+                ctx.font = '900 84px sans-serif';
+                ctx.fillText('App Store', footerX + 180, footerY + 150);
+            }
+
+            ctx.save();
+            ctx.shadowBlur = 30;
+            ctx.shadowColor = '#ffffff';
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'left';
+            ctx.font = '900 110px sans-serif';
+            ctx.fillText('Grow Tall', footerX + pillW + 60, footerY + 130);
+            ctx.restore();
+        }
+
+        function downloadImage() {
+            const link = document.createElement('a');
+            link.download = 'GrowTall_Pro_Final_v32.png';
+            link.href = canvas.toDataURL('image/png', 1.0);
+            link.click();
+        }
+
+        document.querySelectorAll('input').forEach(el => {
+            if (el.id !== 'val1') el.addEventListener('input', draw);
+        });
+        heightInput.addEventListener('input', draw);
+        window.onload = draw;
+        setTimeout(draw, 500); 
+    </script>
+</body>
+</html>
